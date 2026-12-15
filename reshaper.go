@@ -283,15 +283,14 @@ func (a *ArabicReshaper) Reshape(text string) string {
 			continue
 		}
 		if i == len(outputStuck)-1 {
-			if isFinal(outputStuck[i].LETTER, a.Letters) { // this is to make sure last letter is final not median
-				if len(outputStuck) > 1 {
-
-					//if before final is final then make it isolated
-					if isFinal(outputStuck[i-1].LETTER, a.Letters) {
-						outputStuck[i].FORM = ISOLATED
-					} else {
-						outputStuck[i].FORM = FINAL
-					}
+			// The last letter has nothing on its right to connect to, so it
+			// cannot keep an initial or medial form. It takes the final form
+			// only when the letter before it connects forward, whatever its
+			// own table entry allows.
+			switch outputStuck[i].FORM {
+			case INITIAL, MEDIAL:
+				if connectsForward(outputStuck, i) {
+					outputStuck[i].FORM = FINAL
 				} else {
 					outputStuck[i].FORM = ISOLATED
 				}
@@ -303,4 +302,20 @@ func (a *ArabicReshaper) Reshape(text string) string {
 
 	return output
 
+}
+
+// connectsForward reports whether the letter before position i, skipping
+// harakat, was shaped in a form that connects to the letter on its right.
+func connectsForward(stuck []OutputStuck, i int) bool {
+	for j := i - 1; j >= 0; j-- {
+		switch stuck[j].FORM {
+		case HARAKAT:
+			continue
+		case INITIAL, MEDIAL:
+			return true
+		default:
+			return false
+		}
+	}
+	return false
 }
